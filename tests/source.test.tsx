@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TouchPoints, type TouchPointsProps } from "../src";
 
@@ -31,12 +31,10 @@ function pointer(
   });
 }
 
-async function dispatch(...events: Event[]) {
-  await act(async () => {
+function dispatch(...events: Event[]) {
+  act(() => {
     events.forEach((event) => window.dispatchEvent(event));
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => resolve()),
-    );
+    vi.advanceTimersToNextFrame();
   });
 }
 
@@ -44,10 +42,15 @@ function dots() {
   return [...document.querySelectorAll<HTMLElement>(".touchpoints-dot")];
 }
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()));
   roots.clear();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -69,54 +72,54 @@ describe("<TouchPoints />", () => {
     );
   });
 
-  it("tracks multiple touches and their movement", async () => {
+  it("tracks multiple touches and their movement", () => {
     mount();
 
-    await dispatch(
+    dispatch(
       pointer("pointerdown", 1, 120, 160),
       pointer("pointerdown", 2, 220, 260),
     );
 
     expect(dots()).toHaveLength(2);
 
-    await dispatch(pointer("pointermove", 2, 280, 320));
+    dispatch(pointer("pointermove", 2, 280, 320));
     expect(dots()[1].style.getPropertyValue("--touchpoints-x")).toBe("280px");
     expect(dots()[1].style.getPropertyValue("--touchpoints-y")).toBe("320px");
 
-    await dispatch(pointer("pointerup", 1), pointer("pointercancel", 2));
+    dispatch(pointer("pointerup", 1), pointer("pointercancel", 2));
     expect(dots()).toHaveLength(1);
     expect(dots()[0].dataset.released).toBe("true");
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(dots()).toHaveLength(0);
   });
 
-  it("preserves a tap that ends before the next frame", async () => {
+  it("preserves a tap that ends before the next frame", () => {
     mount();
-    await dispatch(pointer("pointerdown", 1, 120, 160), pointer("pointerup", 1));
+    dispatch(pointer("pointerdown", 1, 120, 160), pointer("pointerup", 1));
     expect(dots()).toHaveLength(1);
     expect(dots()[0].dataset.released).toBe("true");
   });
 
-  it("does not let a previous release remove a reused pointer", async () => {
+  it("does not let a previous release remove a reused pointer", () => {
     mount();
-    await dispatch(pointer("pointerdown", 1), pointer("pointerup", 1));
+    dispatch(pointer("pointerdown", 1), pointer("pointerup", 1));
     const previousDot = dots()[0];
-    await dispatch(pointer("pointerdown", 1, 220, 260));
+    dispatch(pointer("pointerdown", 1, 220, 260));
     expect(dots()[0]).not.toBe(previousDot);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(dots()).toHaveLength(1);
     expect(dots()[0].dataset.released).toBeUndefined();
     expect(dots()[0].style.getPropertyValue("--touchpoints-x")).toBe("220px");
   });
 
-  it("ignores mouse, pen, and inactive pointers", async () => {
+  it("ignores mouse, pen, and inactive pointers", () => {
     mount();
 
-    await dispatch(
+    dispatch(
       pointer("pointerdown", 1, 0, 0, "mouse"),
       pointer("pointerdown", 2, 0, 0, "pen"),
       pointer("pointermove", 3),
@@ -126,15 +129,15 @@ describe("<TouchPoints />", () => {
     expect(dots()).toHaveLength(0);
   });
 
-  it("clears touches when the page loses visibility", async () => {
+  it("clears touches when the page loses visibility", () => {
     mount();
-    await dispatch(pointer("pointerdown", 1));
+    dispatch(pointer("pointerdown", 1));
     expect(dots()).toHaveLength(1);
 
-    await dispatch(new Event("blur"));
+    dispatch(new Event("blur"));
     expect(dots()).toHaveLength(0);
 
-    await dispatch(pointer("pointerdown", 1));
+    dispatch(pointer("pointerdown", 1));
 
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -150,12 +153,12 @@ describe("<TouchPoints />", () => {
     });
   });
 
-  it("clears touches when the page is hidden", async () => {
+  it("clears touches when the page is hidden", () => {
     mount();
-    await dispatch(pointer("pointerdown", 1));
+    dispatch(pointer("pointerdown", 1));
     expect(dots()).toHaveLength(1);
 
-    await dispatch(new Event("pagehide"));
+    dispatch(new Event("pagehide"));
     expect(dots()).toHaveLength(0);
   });
 
