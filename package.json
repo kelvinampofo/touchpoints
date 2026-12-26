@@ -34,7 +34,7 @@
     "dev": "tsup src/index.tsx --format esm,cjs --inject-style --watch",
     "prepack": "npm run build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "verify": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
@@ -45,6 +45,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "jsdom": "^29.0.1",
+    "tsrs": "^7.1.0",
     "tsup": "^8.5.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
